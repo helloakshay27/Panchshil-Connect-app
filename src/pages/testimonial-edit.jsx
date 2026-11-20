@@ -16,7 +16,7 @@ import "./banner-add.css";
 // confirmed live: { user_societies: [{ id, display_name, booking_number,
 // customer_code, ... }] }.
 const CRM_USERS_URL =
-  "https://hi-society.lockated.com/crm/admin/organization_user_societies.json?token=P4R2AOLz49zoU0eIGFDgf7sRo9vtwpbVVTa7nk4kPLs";
+  "https://hi-society.lockated.com/crm/admin/organization_user_societies.json?token=P4R2AOLz49zoU0eIGFDgf7sRo9vtwpbVVTa7nk4kPLs&per_page=all";
 
 const pickField = (record, keys) => {
   for (const key of keys) {
