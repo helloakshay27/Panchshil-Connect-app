@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -18,6 +18,12 @@ import "./banner-add.css";
 const CRM_USERS_URL =
   "https://hi-society.lockated.com/crm/admin/organization_user_societies.json?token=P4R2AOLz49zoU0eIGFDgf7sRo9vtwpbVVTa7nk4kPLs&per_page=all";
 
+// Testimonials only store user_name/booking_number/customer_code, not a CRM
+// user id, so there's nothing to match an option's `value` against when the
+// saved user isn't found in the live CRM list — this synthetic option value
+// lets the dropdown still show the name that's already on the record.
+const CURRENT_USER_OPTION_VALUE = "__current_user__";
+
 const pickField = (record, keys) => {
   for (const key of keys) {
     const value = record?.[key];
@@ -33,6 +39,20 @@ const getCrmUserBookingNumber = (record) =>
   pickField(record, ["booking_number", "booking_no"]);
 const getCrmUserCustomerCode = (record) =>
   pickField(record, ["customer_code", "customer_code_no", "cust_code"]);
+const getCrmUserSociety = (record) => pickField(record, ["society_name"]);
+const getCrmUserFlat = (record) => {
+  const flat = pickField(record, ["flat"]);
+  const block = pickField(record, ["block"]);
+  if (block && flat && !String(flat).startsWith(String(block))) {
+    return `${block}${flat}`;
+  }
+  return flat;
+};
+// Dropdown label only — submission still uses the plain display name
+const getCrmUserLabel = (record) =>
+  [getCrmUserName(record), getCrmUserSociety(record), getCrmUserFlat(record)]
+    .filter(Boolean)
+    .join(" - ");
 
 const TestimonialEdit = () => {
   const connectEvents = useConnectEvents();
@@ -170,6 +190,33 @@ const TestimonialEdit = () => {
 
     fetchCrmUsers();
   }, []);
+
+  // Find the saved user among the live CRM list — match by booking_number +
+  // customer_code (unique) when present, else fall back to name.
+  const matchedCrmUser = useMemo(() => {
+    if (!crmUsers.length || !formData.user_name) return null;
+    return (
+      crmUsers.find((u) => {
+        if (formData.booking_number && formData.customer_code) {
+          return (
+            String(getCrmUserBookingNumber(u)) === String(formData.booking_number) &&
+            String(getCrmUserCustomerCode(u)) === String(formData.customer_code)
+          );
+        }
+        return getCrmUserName(u) === formData.user_name;
+      }) || null
+    );
+  }, [crmUsers, formData.user_name, formData.booking_number, formData.customer_code]);
+
+  // Pre-select the dropdown once the testimonial and CRM list have both
+  // loaded, so the already-saved user shows instead of the "Select User"
+  // placeholder. Falls back to a synthetic option when no CRM match exists.
+  useEffect(() => {
+    if (selectedCrmUserId || !formData.user_name || !crmUsers.length) return;
+    setSelectedCrmUserId(
+      matchedCrmUser ? String(getCrmUserId(matchedCrmUser)) : CURRENT_USER_OPTION_VALUE
+    );
+  }, [matchedCrmUser, formData.user_name, crmUsers.length, selectedCrmUserId]);
 
   // Selecting a user carries their name, booking_number and customer_code
   // straight through to submission (testimonial[user_name/booking_number/
@@ -667,10 +714,15 @@ const TestimonialEdit = () => {
                   <SelectBox
                     label="Select User"
                     placeholder="Select User"
-                    options={crmUsers.map((u) => ({
-                      label: getCrmUserName(u),
-                      value: getCrmUserId(u),
-                    }))}
+                    options={[
+                      ...(!matchedCrmUser && formData.user_name
+                        ? [{ label: formData.user_name, value: CURRENT_USER_OPTION_VALUE }]
+                        : []),
+                      ...crmUsers.map((u) => ({
+                        label: getCrmUserLabel(u),
+                        value: getCrmUserId(u),
+                      })),
+                    ]}
                     value={selectedCrmUserId}
                     onChange={handleCrmUserSelect}
                   />

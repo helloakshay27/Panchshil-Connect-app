@@ -37,6 +37,20 @@ const getCrmUserBookingNumber = (record) =>
   pickField(record, ["booking_number", "booking_no"]);
 const getCrmUserCustomerCode = (record) =>
   pickField(record, ["customer_code", "customer_code_no", "cust_code"]);
+const getCrmUserSociety = (record) => pickField(record, ["society_name"]);
+const getCrmUserFlat = (record) => {
+  const flat = pickField(record, ["flat"]);
+  const block = pickField(record, ["block"]);
+  if (block && flat && !String(flat).startsWith(String(block))) {
+    return `${block}${flat}`;
+  }
+  return flat;
+};
+// Dropdown label only — submission still uses the plain display name
+const getCrmUserLabel = (record) =>
+  [getCrmUserName(record), getCrmUserSociety(record), getCrmUserFlat(record)]
+    .filter(Boolean)
+    .join(" - ");
 
 const Testimonials = () => {
   const connectEvents = useConnectEvents();
@@ -496,7 +510,7 @@ const handleCropComplete = (validImages) => {
                         label="Select User"
                         placeholder="Select User"
                         options={crmUsers.map((u) => ({
-                          label: getCrmUserName(u),
+                          label: getCrmUserLabel(u),
                           value: getCrmUserId(u),
                         }))}
                         value={selectedCrmUserId}
